@@ -7,7 +7,12 @@ import { resolveImageAsset } from "@utils/asset-utils";
 import { getSortedMoments } from "@utils/content-utils";
 import { resolveI18nText } from "@utils/i18n-utils";
 import { url } from "@utils/url-utils";
-import { memosConfig, momentsConfig, profileConfig, resolveMemosOptions } from "@/config";
+import {
+	memosConfig,
+	momentsConfig,
+	profileConfig,
+	resolveMemosOptions,
+} from "@/config";
 
 if (!momentsConfig.enable) {
 	return Astro.redirect("/404/");

@@ -83,7 +83,7 @@
 
 ### 4.4 职责边界
 
-14. **禁止在原子 / 分子中引入业务副作用**——数据获取（pagefind、`getSortedPosts`）、持久化（localStorage）、路由跳转属于有机体；交互副作用（事件监听、焦点管理，如 SearchBar 的窗口焦点保护）允许留在分子。
+14. **禁止在原子 / 分子中引入业务副作用**——数据获取（pagefind、`getListedPosts`）、持久化（localStorage）、路由跳转属于有机体；交互副作用（事件监听、焦点管理，如 SearchBar 的窗口焦点保护）允许留在分子。
 15. **禁止在分子中编排页面级布局**——网格列数、固定定位、`hidden lg:block` 之类的响应式骨架属于模板（MainGridLayout）与有机体；分子只承载自身尺寸。
 16. **禁止原子 / 分子直接查询站点内容集合**——`posts` / `categories` / `tags` 的集合访问在 molecules（Tags、Categories）及以上层。
 17. **禁止在分子中渲染 Markdown 正文**——正文渲染唯一入口是 `content/Markdown.astro`，由 pages 调用。
@@ -113,11 +113,14 @@
 
 ## 6. 当前分层清单（2026-08）
 
+`Pagination.astro` 静态链接版与 `ListPagination.svelte` 交互列表版共享样式和页码窗口；
+`createListHistory` 是有机体使用的路由工具，分子只通过回调通知页码变更。
+
 | 层 | 组件 |
 |---|---|
 | atoms/ | 63 个原子组件（Button、Chip、IconButton、FAB、FABMenu、Slider、SegmentedButton、TextField、Switch、Checkbox、RadioButton、Dialog、Menu、Badge、Divider、Snackbar、Tabs、Select、DataTable、SearchView、Autocomplete、SheetSide、Carousel、PullToRefresh、DatePicker、TimePicker、Chips、Banner、Tooltip、Card、AppBar、NavigationBar/Rail/Drawer、ExposedDropdownMenu、ListItem、LoadingIndicator、ProgressIndicator、AlertDialog、BadgedBox、SplitButton、ToggleButton、ButtonGroup、SearchBar、DateInput、FloatingToolbar、BottomSheet 等；完整清单与 tier 见 `atoms/manifest.json`） |
 | molecules/ | PageHeader、SectionTitle、ButtonLink、ButtonTag、Tags、Categories、Series、Announcement、SiteStats、Calendar、CalendarView、AnimeCard、CompassTile、PostMeta、SeriesCard、SearchBar、SidebarTOC、FloatingActionButton、FloatingTOCPanel、WidgetLayout、ImageWrapper、License、Pagination、FriendCard、MomentCard、MomentGallery、AlbumCard、LastUpdatedNotice、ArticleDiscoveryItem、SkillCard、ProjectCard、TimelineCard、GameCard、BannerWaves、MermaidDiagramViewer |
-| organisms/ | TopAppBar、SideBar、Footer、Search、PostCard、PostPage、FloatingControls、ArchivePanel、DisplaySettings、Profile、LightDarkSwitch、SiteNavigationDrawer、RouteProgress、CategoryBar、BackToTop、BannerStage、FriendSection、MomentSection、AnimeSection、CompassSection、AlbumSection、AlbumGallery、PasswordGate、ProtectedAlbum、EncryptedContent、ProtectedPost、ArticleDiscovery、ArticleShare、SkillSection、ProjectSection、TimelineSection、GamesSection、MusicSidebar |
+| organisms/ | TopAppBar、SideBar、Footer、Search、PostCard、PostPage、FloatingControls、ArchivePanel、DisplaySettings、Profile、LightDarkSwitch、SiteNavigationDrawer、RouteProgress、CategoryBar、BackToTop、BannerStage、FriendSection、MomentSection、ProtectedMoment、AnimeSection、CompassSection、AlbumSection、AlbumGallery、PasswordGate、ProtectedAlbum、EncryptedContent、ProtectedPost、ArticleDiscovery、ArticleShare、SkillSection、ProjectSection、TimelineSection、GamesSection、MusicSidebar |
 | system/ | ConfigCarrier、GlobalStyles |
 | content/ | Markdown |
 | layouts/ | Layout、MainGridLayout |

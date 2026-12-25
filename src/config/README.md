@@ -113,7 +113,7 @@ export const siteConfig: SiteConfig = withUserConfig("site", {
 | `footerConfig.ts` | 页脚自定义 HTML 注入开关（控制是否读取并注入 `src/config/FooterConfig.html`，关闭时零开销） |
 | `siteConfig.ts` | 站点部署 URL / base 路径 / 标题标识 / 语言 / IANA 时区 / HCT 主题色 / 背景纹理系统 / 显示设置浮层开关 / 横幅 / TOC 深度 / 进度条 / favicon（含 `getDefaultStyle` / `getDefaultSpec` / `resolveDisplaySettings` 回退值） |
 | `profileConfig.ts` | 博主资料：头像 / 名称 / 简介 / 社交链接 |
-| `licenseConfig.ts` | 文章版权声明 |
+| `licenseConfig.ts` | 文章版权声明（全站默认；单篇可用 frontmatter `license` 覆写） |
 | `expressiveCodeConfig.ts` | 代码块明暗主题 |
 | `navBarConfig.ts` | 导航栏链接（`LinkPresets` 预设表 + 组装） |
 | `sidebarConfig.ts` | 侧栏编排与 widget 清单（`arrangement` 单/双栏、`side` 主栏物理侧、widget `column` 分栏标签；判别联合类型见 `types/sidebarConfig.ts`；编排指导见 `docs/sidebar-system.md`，组件文档见 `docs/sidebar-widgets.md`，新增 widget checklist 见 `docs/common-components.md` §3.1） |
@@ -151,6 +151,8 @@ export const siteConfig: SiteConfig = withUserConfig("site", {
 ## 右下角悬浮控制流（FAB）配置契约
 
 `fabConfig.ts` 控制右下角悬浮操作栏的呈现与交互：
+
+`{ type: "reading", enable: true }` 在文章页提供沉浸式阅读入口，可用 `devices` 限定设备。自定义 `items` 时需显式加入该项；关闭或省略时不输出阅读控件、内联脚本和样式。
 
 ```typescript
 export const fabConfig: FabConfig = {
@@ -218,5 +220,7 @@ export const fabConfig: FabConfig = {
 | **混合增强模式** | `"mixed"` | 本地数据 + Meting API | **推荐**。首屏立即播放本地音乐，后台无感拉取远端歌单并在就绪后无缝追加合并；若遇断网或云端接口故障，自动静默降级为本地曲目，绝不破版。 |
 
 任一条件不满足时，音乐功能不得输出 DOM 或样式，不得请求音频/封面等资源，也不得把播放器代码或依赖带入主 bundle。配置消费者应先完成三项校验，再动态加载 `MusicSidebar`；不能用隐藏空卡片代替短路。
+
+`coverEffect` 控制桌面和移动端的封面动效：`"rotating-cookie"`（默认，曲奇形旋转）或 `"swaying-square"`（圆角方形轻摆）。封面图始终固定，仅裁切轮廓运动：十二瓣曲奇每 30 秒转一圈，圆角方形每 8 秒在 ±10° 之间往返一次。暂停时两种轮廓均平滑变回正圆，播放时再从正圆展开。开启减弱动态效果时直接切换静态轮廓。
 
 `defaultVolume` 与 `defaultMode` 只定义播放器首次初始化的音量和播放模式。播放器挂载后由持久侧栏运行时持有当前曲目、播放位置、音量与模式，Swup 站内导航不应重新读取默认值或重建播放器。

@@ -25,6 +25,16 @@ export const ja: Translation = {
 		"ふとした瞬間を気軽に記録 —— 日々、制作、そして小さな幸せ。",
 	[Key.momentsCount]: "件",
 	[Key.momentsCounts]: "件",
+	[Key.momentPasswordTitle]: "保護されたモーメント",
+	[Key.momentPasswordDescription]:
+		"このモーメントは暗号化されています。パスワードを入力して内容を解除してください。",
+	[Key.momentPasswordLabel]: "パスワード",
+	[Key.momentPasswordShow]: "パスワードを表示",
+	[Key.momentPasswordHide]: "パスワードを隠す",
+	[Key.momentPasswordRequired]: "パスワードを入力してください",
+	[Key.momentPasswordInvalid]: "パスワードが正しくありません",
+	[Key.momentPasswordUnlock]: "モーメントを解除",
+	[Key.momentPasswordUnlocking]: "復号中…",
 	[Key.pinned]: "ピン留め",
 	[Key.loadMore]: "もっと見る",
 
@@ -106,6 +116,7 @@ export const ja: Translation = {
 
 	[Key.timeline]: "タイムライン",
 	[Key.timelineBanner]: "成長の軌跡、重要な経験、そしてマイルストーンの記録。",
+	[Key.timelineFeatured]: "注目の出来事",
 	[Key.timelineCounts]: "件のマイルストーン",
 	[Key.timelineCategories]: "タイムラインカテゴリ",
 	[Key.timelineNoResults]: "このカテゴリに一致するマイルストーンはありません",
@@ -142,6 +153,7 @@ export const ja: Translation = {
 	[Key.postRssEncryptedNotice]:
 		"この記事は暗号化されています。Webサイトでパスワードを入力してご覧ください。",
 
+	[Key.imageFailed]: "画像を読み込めません",
 	[Key.imageViewer]: "画像ビューアー",
 	[Key.openImage]: "画像を開く",
 	[Key.previousImage]: "前の画像",
@@ -171,6 +183,9 @@ export const ja: Translation = {
 	[Key.codeBlockCollapse]: "コードブロックを折りたたむ",
 	[Key.codeTreeExpand]: "コードツリーを拡大",
 	[Key.codeTreeCollapse]: "拡大表示を閉じる",
+	[Key.codeTreeFileNav]: "ファイルナビゲーション",
+	[Key.codeTreeContent]: "コード内容",
+	[Key.codeTreeDefaultTitle]: "プロジェクト",
 	[Key.announcement]: "お知らせ",
 	[Key.announcementClose]: "告知を閉じる",
 
@@ -207,10 +222,13 @@ export const ja: Translation = {
 	[Key.profileStatsVisits]: "訪問数",
 
 	[Key.calendar]: "カレンダー",
+	[Key.calendarOverview]: "年間の投稿",
 	[Key.calendarBackToday]: "今日に戻る",
 	[Key.calendarPrevMonth]: "前の月",
 	[Key.calendarNextMonth]: "次の月",
 
+	[Key.markdownTableExpand]: "表を拡大",
+	[Key.markdownTablePreview]: "表のプレビュー",
 	[Key.mermaidControls]: "図のコントロール",
 	[Key.mermaidZoomIn]: "拡大",
 	[Key.mermaidZoomOut]: "縮小",
@@ -273,6 +291,7 @@ export const ja: Translation = {
 	[Key.paginationNext]: "次のページ",
 	[Key.paginationPage]: "{page} ページ",
 	[Key.paginationJump]: "ページへ移動",
+	[Key.paginationLabel]: "ページ切り替え",
 	[Key.tagsViewAll]: "すべてのタグを見る",
 
 	[Key.author]: "作者",
@@ -280,6 +299,7 @@ export const ja: Translation = {
 	[Key.lastUpdatedNotice]: "最終更新日: {date}（{days}日前）",
 	[Key.lastUpdatedWarning]: "一部の内容は古くなっている可能性があります",
 	[Key.license]: "ライセンス",
+	[Key.reprintSource]: "転載元",
 	[Key.continueReading]: "続きを読む",
 	[Key.relatedReading]: "関連記事",
 	[Key.relatedReadingSubtitle]: "共通するタグとカテゴリから",
@@ -294,6 +314,8 @@ export const ja: Translation = {
 	[Key.shareArticle]: "記事をシェア",
 	[Key.shareArticleDescription]:
 		"シェアカードを生成するかリンクをコピーして、みんなと共有しましょう。",
+	[Key.sharePoster]: "シェアカード",
+	[Key.nativeShareFailed]: "共有できませんでした。リンクをコピーしてください。",
 	[Key.generateSharePoster]: "シェアカードを生成",
 	[Key.generatingSharePoster]: "シェアカードを生成中...",
 	[Key.sharePosterPreviewAlt]: "「{title}」のシェアカードプレビュー",
@@ -301,6 +323,9 @@ export const ja: Translation = {
 	[Key.sharePosterFailed]:
 		"シェアカードの生成に失敗しました。再試行してください。",
 	[Key.retry]: "再試行",
+	[Key.readingMode]: "集中読書モード",
+	[Key.exitReading]: "集中読書モードを終了",
+	[Key.wideReading]: "本文の幅を広げる",
 	[Key.backToTop]: "トップへ戻る",
 	[Key.backToComment]: "コメントへ移動",
 	[Key.notFound]: "404",
@@ -323,6 +348,7 @@ export const ja: Translation = {
 	[Key.texturePresetGeometric]: "ジオメトリック",
 	[Key.texturePresetSakura]: "桜・花びら",
 	[Key.textureOpacity]: "テクスチャ濃度",
+	[Key.textureScale]: "テクスチャサイズ",
 	[Key.layoutMode]: "レイアウト",
 	[Key.layoutList]: "リスト",
 	[Key.layoutGrid]: "グリッド",
@@ -341,4 +367,16 @@ export const ja: Translation = {
 		"上記の購読 URL をお好みの RSS/Atom リーダー（NetNewsWire、Feedly、Inoreader、Follow など）に登録すると、最新記事が通知されます。",
 	[Key.feedOpenXml]: "XML を直接表示",
 	[Key.feedRecentPosts]: "最新の配信記事",
+	[Key.menu]: "メニュー",
+	[Key.mainNavigation]: "メインナビゲーション",
+	[Key.navigationDrawer]: "ナビゲーションドロワー",
+	[Key.breadcrumb]: "パンくずリスト",
+	[Key.displaySettings]: "表示設定",
+	[Key.displayTabColor]: "配色",
+	[Key.displayTabBackground]: "背景",
+	[Key.displayTabLayout]: "レイアウト",
+	[Key.searchPanel]: "検索パネル",
+	[Key.lightDarkMode]: "ライト/ダークモード",
+	[Key.resetToDefault]: "既定に戻す",
+	[Key.goToAboutPage]: "About ページへ",
 };

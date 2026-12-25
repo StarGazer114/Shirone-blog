@@ -24,6 +24,16 @@ export const tr: Translation = {
 	[Key.momentsBanner]: "Kısa notlar — hayat, iş ve küçük mutluluklar.",
 	[Key.momentsCount]: "an",
 	[Key.momentsCounts]: "an",
+	[Key.momentPasswordTitle]: "Korumalı an",
+	[Key.momentPasswordDescription]:
+		"Bu an şifrelenmiştir. İçeriğin kilidini açmak için parolayı girin.",
+	[Key.momentPasswordLabel]: "Parola",
+	[Key.momentPasswordShow]: "Parolayı göster",
+	[Key.momentPasswordHide]: "Parolayı gizle",
+	[Key.momentPasswordRequired]: "Bir parola girin",
+	[Key.momentPasswordInvalid]: "Yanlış parola",
+	[Key.momentPasswordUnlock]: "Anın kilidini aç",
+	[Key.momentPasswordUnlocking]: "Şifre çözülüyor…",
 	[Key.pinned]: "Sabitlenen",
 	[Key.loadMore]: "Daha fazla yükle",
 
@@ -109,6 +119,7 @@ export const tr: Translation = {
 	[Key.timeline]: "Zaman Çizelgesi",
 	[Key.timelineBanner]:
 		"Büyüme yolculuğu, kilometre taşları ve unutulmaz anlar.",
+	[Key.timelineFeatured]: "Öne çıkan",
 	[Key.timelineCounts]: "dönüm noktası",
 	[Key.timelineCategories]: "Zaman çizelgesi kategorileri",
 	[Key.timelineNoResults]:
@@ -145,6 +156,7 @@ export const tr: Translation = {
 	[Key.postRssEncryptedNotice]:
 		"Bu yazı şifrelidir. Tamamını okumak için lütfen siteyi ziyaret edin.",
 
+	[Key.imageFailed]: "Görsel yüklenemedi",
 	[Key.imageViewer]: "Görsel görüntüleyici",
 	[Key.openImage]: "Görseli aç",
 	[Key.previousImage]: "Önceki görsel",
@@ -174,6 +186,9 @@ export const tr: Translation = {
 	[Key.codeBlockCollapse]: "Kod bloğunu daralt",
 	[Key.codeTreeExpand]: "Kod ağacını genişlet",
 	[Key.codeTreeCollapse]: "Genişletilmiş görünümü kapat",
+	[Key.codeTreeFileNav]: "Dosya gezinmesi",
+	[Key.codeTreeContent]: "Kod içeriği",
+	[Key.codeTreeDefaultTitle]: "Proje",
 	[Key.announcement]: "Duyuru",
 	[Key.announcementClose]: "Duyuruyu Kapat",
 
@@ -210,10 +225,13 @@ export const tr: Translation = {
 	[Key.profileStatsVisits]: "Ziyaret",
 
 	[Key.calendar]: "Takvim",
+	[Key.calendarOverview]: "Yıllık görünüm",
 	[Key.calendarBackToday]: "Bugüne dön",
 	[Key.calendarPrevMonth]: "Önceki ay",
 	[Key.calendarNextMonth]: "Sonraki ay",
 
+	[Key.markdownTableExpand]: "Tabloyu genişlet",
+	[Key.markdownTablePreview]: "Tablo önizlemesi",
 	[Key.mermaidControls]: "Diyagram denetimleri",
 	[Key.mermaidZoomIn]: "Yakınlaştır",
 	[Key.mermaidZoomOut]: "Uzaklaştır",
@@ -276,6 +294,7 @@ export const tr: Translation = {
 	[Key.paginationNext]: "Sonraki sayfa",
 	[Key.paginationPage]: "Sayfa {page}",
 	[Key.paginationJump]: "Sayfaya git",
+	[Key.paginationLabel]: "Sayfalandırma",
 	[Key.tagsViewAll]: "Tüm etiketleri gör",
 
 	[Key.author]: "Yazar",
@@ -283,6 +302,7 @@ export const tr: Translation = {
 	[Key.lastUpdatedNotice]: "Son güncelleme: {date}, {days} gün önce",
 	[Key.lastUpdatedWarning]: "Bazı içerikler güncelliğini yitirmiş olabilir",
 	[Key.license]: "Lisans",
+	[Key.reprintSource]: "Kaynak",
 	[Key.continueReading]: "Okumaya devam et",
 	[Key.relatedReading]: "İlgili yazılar",
 	[Key.relatedReadingSubtitle]: "Ortak etiketlere ve kategorilere göre",
@@ -297,6 +317,8 @@ export const tr: Translation = {
 	[Key.shareArticle]: "Makaleyi Paylaş",
 	[Key.shareArticleDescription]:
 		"Paylaşım görseli oluşturun veya bağlantıyı kopyalayın.",
+	[Key.sharePoster]: "Afiş",
+	[Key.nativeShareFailed]: "Paylaşılamadı. Bağlantıyı kopyalamayı deneyin.",
 	[Key.generateSharePoster]: "Paylaşım Görseli Oluştur",
 	[Key.generatingSharePoster]: "Paylaşım görseli oluşturuluyor...",
 	[Key.sharePosterPreviewAlt]: "{title} için paylaşım görseli önizlemesi",
@@ -304,6 +326,9 @@ export const tr: Translation = {
 	[Key.sharePosterFailed]:
 		"Paylaşım görseli oluşturulamadı. Lütfen tekrar deneyin.",
 	[Key.retry]: "Tekrar Dene",
+	[Key.readingMode]: "Odaklı okuma",
+	[Key.exitReading]: "Odaklı okumadan çık",
+	[Key.wideReading]: "Geniş metin sütunu",
 	[Key.backToTop]: "Yukarı dön",
 	[Key.backToComment]: "Yorumlara git",
 	[Key.notFound]: "404",
@@ -326,6 +351,7 @@ export const tr: Translation = {
 	[Key.texturePresetGeometric]: "Geometrik",
 	[Key.texturePresetSakura]: "Sakura Yaprakları",
 	[Key.textureOpacity]: "Doku Yoğunluğu",
+	[Key.textureScale]: "Desen boyutu",
 	[Key.layoutMode]: "Düzen",
 	[Key.layoutList]: "Liste",
 	[Key.layoutGrid]: "Izgara",
@@ -345,4 +371,16 @@ export const tr: Translation = {
 		"Yeni yazı bildirimleri almak için yukarıdaki bağlantıyı dilediğiniz RSS/Atom okuyucusuna (NetNewsWire, Feedly, Inoreader, Follow vb.) ekleyin.",
 	[Key.feedOpenXml]: "Ham XML'i Görüntüle",
 	[Key.feedRecentPosts]: "Akıştaki Son Yazılar",
+	[Key.menu]: "Menü",
+	[Key.mainNavigation]: "Ana gezinme",
+	[Key.navigationDrawer]: "Gezinme çekmecesi",
+	[Key.breadcrumb]: "Gezinme yolu",
+	[Key.displaySettings]: "Görünüm ayarları",
+	[Key.displayTabColor]: "Renk",
+	[Key.displayTabBackground]: "Arka plan",
+	[Key.displayTabLayout]: "Düzen",
+	[Key.searchPanel]: "Arama paneli",
+	[Key.lightDarkMode]: "Açık/koyu mod",
+	[Key.resetToDefault]: "Varsayılana sıfırla",
+	[Key.goToAboutPage]: "Hakkında sayfasına git",
 };

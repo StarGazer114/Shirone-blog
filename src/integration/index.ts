@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { AstroIntegration } from "astro";
 import {
 	expressiveCodeShared,
@@ -16,7 +16,17 @@ import {
 	TRAILING_SLASH,
 	viteBuildShared,
 } from "../config/integrationsConfig.ts";
+import { publishMarkdownExtensions } from "../utils/markdown-extensions.mjs";
+import { ALIAS_NAMESPACES, aliasPattern, THEME_ALIASES } from "./aliases.ts";
 import { buildFontDeclarations } from "./fonts.ts";
+import { indexPagefindDirectory } from "./pagefind.ts";
+import {
+	emptyContributions,
+	loadPluginScripts,
+	type PluginContributions,
+	resolveInjectedRoutes,
+	runPlugins,
+} from "./plugins.ts";
 import {
 	invalidateConfigCache,
 	loadConfigModule,
@@ -31,13 +41,21 @@ import {
 	type OverrideRegistryRef,
 } from "./resolve/registry.ts";
 import { collectRoutes, filterRoutes } from "./routes.ts";
+import { sitemapNoIndexExclusion } from "./sitemap.ts";
 import type { ResolvedShironesPaths, ShironesOptions } from "./types.ts";
 import {
 	reportPeerViolations,
 	verifyPeerRequirements,
 } from "./verify-peers.ts";
+import { shironesActiveLocale } from "./vite/active-locale.ts";
 import { shironesFallbackResolver } from "./vite/fallback-resolver.ts";
 import { shironesIconRegeneration } from "./vite/icon/regeneration.ts";
+import {
+	copyMermaidVendor,
+	type MermaidVendorTarget,
+	resolveMermaidVendor,
+	shironesMermaidVendor,
+} from "./vite/mermaid-vendor.ts";
 import { shironesOverlay } from "./vite/overlay.ts";
 import { shironesSsrNodeShims } from "./vite/ssr-node-shims.ts";
 import { shironesThumbnailsRegeneration } from "./vite/thumbnails/regeneration.ts";
@@ -94,14 +112,10 @@ function createAliases(paths: ResolvedShironesPaths) {
 			find: /^@iconify\/svelte$/,
 			replacement: join(src, "components/atoms/display/Icon.svelte"),
 		},
-		{ find: /^@components\//, replacement: `${join(src, "components")}/` },
-		{ find: /^@utils\//, replacement: `${join(src, "utils")}/` },
-		{ find: /^@layouts\//, replacement: `${join(src, "layouts")}/` },
-		{ find: /^@i18n\//, replacement: `${join(src, "i18n")}/` },
-		{ find: /^@constants\//, replacement: `${join(src, "constants")}/` },
-		{ find: /^@assets\//, replacement: `${join(src, "assets")}/` },
-		// Keep `@/` last: it is the broadest pattern.
-		{ find: /^@\//, replacement: `${src}/` },
+		...THEME_ALIASES.map(([prefix, sub]) => ({
+			find: new RegExp(`^${aliasPattern(prefix)}`),
+			replacement: sub ? `${join(src, sub)}/` : `${src}/`,
+		})),
 	];
 }
 
@@ -162,6 +176,13 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 	// Mutable holder shared by config:setup (which builds the registry) and
 	// server:setup (which rebuilds it when an override file changes in dev).
 	const registryRef: OverrideRegistryRef = { overrides: new Map() };
+	// What the project's plugin scripts registered; read again at build:done.
+	let plugins: PluginContributions = emptyContributions();
+	// Mermaid's browser build, published as static files by production builds
+	// (see vite/mermaid-vendor.ts). `assetTarget` is filled in at config:done,
+	// once every integration has had its say on the Astro config.
+	const mermaidVendor = resolveMermaidVendor();
+	let assetTarget: MermaidVendorTarget = { base: "/", assets: "_astro" };
 
 	return {
 		name: "shirones",
@@ -270,6 +291,7 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 				const siteConfig = siteModule.siteConfig as {
 					site?: string;
 					base?: string;
+					lang?: string;
 				};
 
 				const sidebarModule = await loadConfigModule(
@@ -300,7 +322,7 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 				const umamiConfig = umamiModule.umamiConfig as { shareUrl: string };
 				const resolveUmamiOptions = umamiModule.resolveUmamiOptions as (
 					c: unknown,
-				) => unknown;
+				) => { shareUrl?: string } | null;
 
 				const musicWidgetEnabled = Boolean(
 					sidebarConfig?.enable &&
@@ -310,11 +332,31 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 				);
 				const musicEnabled =
 					musicWidgetEnabled && resolveMusicOptions(musicConfig) !== null;
-				const umamiEnabled = resolveUmamiOptions(umamiConfig) !== null;
+				const umamiShareUrl = resolveUmamiOptions(umamiConfig)?.shareUrl;
 
 				// ── 2. Watch config files so the dev server restarts on edits ───
 				if (command === "dev" && existsSync(paths.configDir)) {
 					addWatchFile(pathToFileURL(paths.configDir));
+				}
+
+				// ── 2.5. Plugin scripts ─────────────────────────────────────────
+				// Before fonts, Markdown, icons and routes: each of them takes
+				// something a script may have registered. See plugins.ts.
+				plugins = await runPlugins(
+					await loadPluginScripts(paths, registryRef),
+					{ paths, command, logger },
+				);
+				if (plugins.names.length > 0) {
+					logger.info(
+						`[plugins] ${plugins.names.length} loaded from ${paths.scriptsDir}: ${plugins.names.join(", ")}`,
+					);
+				}
+				// Restart the dev server when a script changes. Astro restarts
+				// only for the exact paths it is given here, which cannot name a
+				// script that does not exist yet; so the directory is registered,
+				// and server:setup reports a change inside it as a change of it.
+				if (command === "dev") {
+					addWatchFile(pathToFileURL(paths.scriptsDir));
 				}
 
 				// ── 3. Fonts ────────────────────────────────────────────────────
@@ -325,7 +367,8 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 						// charset scan; `fonts.ts` additionally requires
 						// `fontConfig.subsetting.enable`, so both must hold.
 						subset: options.fonts?.subset ?? command === "build",
-						extraCharacters: options.fonts?.extraCharacters ?? "",
+						extraCharacters:
+							(options.fonts?.extraCharacters ?? "") + plugins.fontCharacters,
 					},
 					{
 						info: (m) => logger.info(`[fonts] ${m}`),
@@ -339,7 +382,16 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 					paths,
 					"utils/markdown-processor.mjs",
 				);
-				const processor = markdownModule.siteMarkdownProcessor;
+				// Published before the site's own code can import the processor:
+				// that copy reads the extensions back (see markdown-extensions.mjs).
+				// Unconditional, so a restart after the last script is deleted
+				// clears what the previous start published.
+				publishMarkdownExtensions(plugins.markdown);
+				const processor = (
+					markdownModule.createSiteMarkdownProcessor as (
+						extensions: PluginContributions["markdown"],
+					) => unknown
+				)(plugins.markdown);
 
 				// ── 5. Bundled integrations ─────────────────────────────────────
 				const integrations =
@@ -349,8 +401,8 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 								paths,
 								command,
 								{
-									umamiConfig,
-									umamiEnabled,
+									umamiShareUrl,
+									base: siteConfig?.base ?? "/",
 								},
 								registryRef,
 							);
@@ -366,10 +418,19 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 					base: siteConfig?.base ?? "/",
 					trailingSlash: TRAILING_SLASH,
 					image: { endpoint: { route: IMAGE_ENDPOINT_ROUTE } },
-					fonts: fonts as never,
+					...(fonts.length ? { fonts: fonts as never } : {}),
+					prerenderConflictBehavior:
+						config.prerenderConflictBehavior === "ignore" ? "ignore" : "error",
 					integrations,
 					markdown: { processor: processor as never },
 					vite: {
+						// Lets the site's server code check that it sees the same
+						// plugin-script Markdown extensions as this process.
+						define: {
+							__SHIRONES_MARKDOWN_DIGEST__: JSON.stringify(
+								plugins.markdown.digest,
+							),
+						},
 						resolve: {
 							alias: createAliases(paths),
 							// Layout.astro resolves the default color scheme at build
@@ -377,6 +438,9 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 							// Node cannot load when externalized, so Vite bundles it.
 							noExternal: ["@material/material-color-utilities"],
 						},
+						// `as never`: DeepPartial<AstroConfig> maps arrays into a
+						// partial element type, which no precisely typed PluginOption[]
+						// can satisfy; the array's own elements stay checked above.
 						plugins: [
 							// The overlay rewriter redirects user files onto package
 							// files; inside the theme's own repository every import already
@@ -391,18 +455,27 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 										}),
 									]),
 							shironesFallbackResolver(paths),
-							shironesIconRegeneration(paths, logger),
+							shironesActiveLocale(paths, siteConfig?.lang),
+							shironesMermaidVendor(paths, mermaidVendor, () => assetTarget),
+							shironesIconRegeneration(paths, logger, [
+								...Object.values(options.components ?? {}).map((target) =>
+									resolve(paths.projectRoot, target),
+								),
+								...plugins.iconSources,
+							]),
 							shironesThumbnailsRegeneration(paths),
 							shironesSsrNodeShims(),
 							createMusicSidebarPlugin(paths, musicEnabled),
 							(await import("@tailwindcss/vite")).default(),
-						],
+						] as never,
 						optimizeDeps: {
 							// Only pre-bundle what the *user's* project can actually
 							// resolve. Under pnpm's strict layout these are nested
 							// inside the package, and listing an unresolvable id makes
 							// Vite log a warning for every one of them on every build.
-							include: prebundleCandidates(paths, prebundleSpecifiers),
+							include: prebundleCandidates(paths, prebundleSpecifiers, command),
+							// Package mode only — see `prebundleExclude`.
+							exclude: prebundleExclude(paths),
 						},
 						// `viteBuildShared` deliberately omits any console-stripping
 						// config: stripping console.log from a user's own code in
@@ -431,30 +504,51 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 				});
 
 				// ── 7. Inject the theme's routes ────────────────────────────────
-				if (!paths.isThemeRepo && options.injectRoutes !== false) {
-					const routes = filterRoutes(
-						collectRoutes(join(paths.packageSrc, "pages")),
-						options.excludeRoutes,
-					);
-					for (const route of routes) {
-						injectRoute({
-							pattern: route.pattern,
-							entrypoint: route.entrypoint,
-						});
-					}
+				// The theme's own routes exist as injected routes only in package
+				// mode; a plugin's `routes.add` is injected in both.
+				const injectsThemeRoutes =
+					!paths.isThemeRepo && options.injectRoutes !== false;
+				const routes = resolveInjectedRoutes(
+					injectsThemeRoutes
+						? filterRoutes(
+								collectRoutes(join(paths.packageSrc, "pages")),
+								options.excludeRoutes,
+							)
+						: null,
+					plugins.routes,
+					logger,
+					paths.isThemeRepo
+						? undefined
+						: "`injectRoutes: false` leaves the theme's pages out altogether",
+				);
+				for (const route of routes) injectRoute(route);
+				if (injectsThemeRoutes || routes.length > 0) {
 					logger.info(`injected ${routes.length} routes`);
 				}
 			},
 
 			"astro:server:setup": ({ server }) => {
+				const configDir = normalisePath(paths.configDir);
 				// Editing a config file must invalidate the Node-side bundle
 				// cache in every mode.
 				server.watcher.on("all", (_event, file) => {
 					if (typeof file !== "string") return;
 					// Trailing separator so a sibling such as `src/configFoo`
 					// does not also match.
-					if (file.startsWith(`${paths.configDir}/`)) {
+					if (normalisePath(file).startsWith(`${configDir}/`)) {
 						invalidateConfigCache();
+					}
+				});
+
+				// See "2.5. Plugin scripts": scripts are read once per start.
+				const scriptsDir = normalisePath(paths.scriptsDir);
+				server.watcher.on("all", (event, file) => {
+					if (typeof file !== "string") return;
+					if (event !== "add" && event !== "change" && event !== "unlink") {
+						return;
+					}
+					if (normalisePath(file).startsWith(`${scriptsDir}/`)) {
+						server.watcher.emit("change", paths.scriptsDir);
 					}
 				});
 
@@ -468,25 +562,65 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 				);
 				server.watcher.on("all", (_event, file) => {
 					if (typeof file !== "string") return;
-					if (overrideDirs.some((dir) => file.startsWith(`${dir}/`))) {
+					const changed = normalisePath(file);
+					if (overrideDirs.some((dir) => changed.startsWith(`${dir}/`))) {
 						registryRef.overrides = buildOverrideRegistry(paths).overrides;
 					}
 				});
 			},
 
+			"astro:config:done": ({ config }) => {
+				assetTarget = {
+					base: config.base,
+					assets: config.build.assets,
+					assetsPrefix: config.build.assetsPrefix,
+				};
+			},
+
 			"astro:build:done": async ({ dir, logger }) => {
+				// Before the plugin scripts and the search index, so both see
+				// the output as it will be deployed.
+				if (mermaidVendor) {
+					const count = await copyMermaidVendor(
+						mermaidVendor,
+						join(fileURLToPath(dir), assetTarget.assets),
+					);
+					logger.info(
+						`mermaid ${mermaidVendor.version}: published ${count} prebuilt files`,
+					);
+				}
+
+				// Plugin scripts first, so a script that rewrites the output is
+				// indexed as it left it. A failing handler fails the build.
+				for (const { plugin, handler } of plugins.buildDone) {
+					try {
+						await handler({
+							dir: fileURLToPath(dir),
+							logger: {
+								info: (message) => logger.info(`[${plugin}] ${message}`),
+								warn: (message) => logger.warn(`[${plugin}] ${message}`),
+							},
+						});
+					} catch (error) {
+						throw new Error(
+							`[shirones] plugin "${plugin}" threw in onBuildDone(): ${
+								error instanceof Error ? error.message : String(error)
+							}`,
+							{ cause: error },
+						);
+					}
+				}
+
 				// The theme's own repository keeps its `pagefind --site dist` CLI
 				// build step, which honours the repository's `pagefind.yml`
 				// (workers, exclusions, ...). Indexing here as well would build
 				// the index twice.
 				if (options.pagefind === false || paths.isThemeRepo) return;
-				const outDir = dir.pathname;
 				try {
 					const pagefind = await import("pagefind");
 					const { index } = await pagefind.createIndex({});
 					if (!index) throw new Error("Pagefind failed to create an index");
-					await index.addDirectory({ path: outDir });
-					await index.writeFiles({ outputPath: join(outDir, "pagefind") });
+					await indexPagefindDirectory(dir, index);
 					logger.info("pagefind index generated");
 				} catch (error) {
 					logger.warn(
@@ -512,7 +646,14 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 export function prebundleCandidates(
 	paths: ResolvedShironesPaths,
 	specifiers: string[],
+	command: ConfigCommand = "dev",
 ): string[] {
+	// Only the dev server serves pre-bundled dependencies to a browser. A build
+	// still starts a short-lived Vite server to load the content config, and
+	// that server pre-bundles everything listed here too — Mermaid included —
+	// into `node_modules/.astro/vite-sync`. On a machine without that cache,
+	// which is every CI run, it cost about two seconds for nothing.
+	if (command !== "dev") return [];
 	// Pre-bundling is a dev-server nicety. Once the theme is a dependency its
 	// libraries live in *its* `node_modules` — under `.pnpm/` when installed, or
 	// in a linked checkout's own tree — where Vite, which resolves
@@ -524,6 +665,12 @@ export function prebundleCandidates(
 	// dependencies, installed under the root Vite resolves from, so the hint is
 	// both visible and useful.
 	return specifiers;
+}
+
+/** Package mode only: alias imports resolve into `node_modules`, where Vite's
+ * dep scanner would pre-bundle them without the overlay. See pitfalls §1.9. */
+export function prebundleExclude(paths: ResolvedShironesPaths): string[] {
+	return paths.isThemeRepo ? [] : ALIAS_NAMESPACES;
 }
 
 /**
@@ -542,7 +689,11 @@ type ConfigCommand = Parameters<
 async function createBundledIntegrations(
 	paths: ResolvedShironesPaths,
 	command: ConfigCommand,
-	options: { umamiConfig: { shareUrl: string }; umamiEnabled: boolean },
+	options: {
+		umamiShareUrl?: string;
+		/** 部署子路径，用于把 sitemap 的绝对 URL 映射回产物路径 */
+		base: string;
+	},
 	registryRef?: { overrides: Map<string, string> },
 ) {
 	const [
@@ -562,10 +713,10 @@ async function createBundledIntegrations(
 		import("@expressive-code/plugin-collapsible-sections"),
 		import("@expressive-code/plugin-line-numbers"),
 	]);
-	const oddmiscIntegration = options.umamiEnabled
+	const oddmiscIntegration = options.umamiShareUrl
 		? (await import("oddmisc/astro")).oddmisc({
 				umami: {
-					shareUrl: options.umamiConfig.shareUrl,
+					shareUrl: options.umamiShareUrl,
 				},
 			})
 		: null;
@@ -590,9 +741,10 @@ async function createBundledIntegrations(
 		"sitemapFilter",
 		registryRef,
 	);
-	const sitemapFilter = sitemapModule.isSitemapPageAllowed as (
-		page: string,
-	) => boolean;
+	const sitemapFilter = sitemapModule.isSitemapPageAllowed;
+	if (typeof sitemapFilter !== "function") {
+		throw new Error("config/sitemapFilter.ts must export isSitemapPageAllowed");
+	}
 
 	const badge = await loadPackageModule(
 		paths,
@@ -642,8 +794,12 @@ async function createBundledIntegrations(
 			// Loaded through the registry rather than imported, so a user's own
 			// sitemapFilter wins. Without it disabled pages leak into
 			// sitemap.xml, which is what the source config has always filtered.
-			filter: (page: string) => sitemapFilter(page),
+			filter: (page: string) => sitemapFilter(page, options.base),
 		}),
+		// Must stay *after* `sitemap()`: it reads back the generated XML, and
+		// `astro:build:done` hooks run in integration order. Pages that declare
+		// `noindex` (unlisted posts) are dropped from the sitemap there.
+		sitemapNoIndexExclusion({ base: options.base }),
 		mdx(mdxOptions),
 	];
 }

@@ -7,8 +7,9 @@
  * - 响应体上限 512KB，字段按白名单清洗后再进入 UI；
  * - 正文一律转义后重新拼装，不直接注入远端 HTML。
  */
-import type { ResolvedMemosOptions } from "@/types/memosConfig";
+
 import type { MomentImage, MomentItem } from "@utils/content-utils";
+import type { ResolvedMemosOptions } from "@/types/memosConfig";
 
 const REQUEST_TIMEOUT_MS = 8000;
 const MAX_RESPONSE_BYTES = 512 * 1024;
@@ -75,8 +76,8 @@ export function memosContentToHtml(content: string): string {
 
 function toAttachments(raw: unknown): RawAttachment[] {
 	if (!Array.isArray(raw)) return [];
-	return raw.filter((item): item is RawAttachment =>
-		Boolean(item) && typeof item === "object",
+	return raw.filter(
+		(item): item is RawAttachment => Boolean(item) && typeof item === "object",
 	);
 }
 
@@ -122,6 +123,7 @@ export function transformMemo(
 		locationRaw && typeof locationRaw === "object"
 			? asString((locationRaw as { placeholder?: unknown }).placeholder)
 			: "";
+	const tags = asStringArray(memo.tags);
 	return {
 		id,
 		published,
@@ -129,8 +131,12 @@ export function transformMemo(
 		pinned: memo.pinned === true,
 		location,
 		mood: "",
-		tags: asStringArray(memo.tags),
+		filterTags: tags,
+		tags,
 		images: toImages(memo, assetBaseUrl),
+		encrypted: false,
+		passwordHint: "",
+		payload: null,
 	};
 }
 

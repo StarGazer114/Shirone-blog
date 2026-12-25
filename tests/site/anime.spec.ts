@@ -1,12 +1,11 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * 番剧页功能锁定（pages/anime.astro -> organisms/AnimeSection.svelte，client:only）。
+ * 番剧页功能锁定（pages/anime.astro -> organisms/AnimeSection.svelte，client:visible）。
  * 交互语言与友链/动态页同构：PageHeader 页内大标题（装饰图标）、
  * 官方 Chips 状态筛选原子（单选、再点取消）、筛选状态 URL 同步（?status=）、
- * LoadingIndicator 三段过渡、加载更多按钮。
- * 布局形态跟随全局文章列表偏好（localStorage `post-list-mode`，DisplaySettings
- * 切换广播 post-list-layout-change 事件）：grid 海报网格 / list 横向卡。
+ * 本地筛选即时更新，结果分页。
+ * 布局偏好独立存储（localStorage `shirone:anime-layout-mode`）：grid 海报网格 / list 横向卡。
  * 数据来自 src/data/anime.ts（经 utils/anime-data.getAnimeList 稳定顺序），
  * 断言基于 Mizuki 迁移数据集（5 条：watching×3/completed/planned，带真实封面与
  * Bilibili 外链）；站点默认语言为 en（siteConfig.lang），文案断言用英文。
@@ -16,9 +15,9 @@ const ANIME_COUNT = 5;
 
 test.describe("番剧页", () => {
 	test.beforeEach(async ({ page }) => {
-		// 卡片级断言跑在确定布局下：预置 grid 偏好（默认 list 见专项用例）
+		// 卡片级断言跑在确定布局下：预置番剧页独立的 grid 偏好。
 		await page.addInitScript(() =>
-			localStorage.setItem("post-list-mode", "grid"),
+			localStorage.setItem("shirone:anime-layout-mode", "grid"),
 		);
 		await page.goto("/anime/");
 		await expect(page.locator(".anime-card")).toHaveCount(ANIME_COUNT);
@@ -32,13 +31,13 @@ test.describe("番剧页", () => {
 		await expect(first.locator(".anime-card__title")).toHaveText(
 			"Lycoris Recoil",
 		);
-		// 状态 tonal pill（i18n 文案 + 语义色注入）
+		// 状态 tonal badge（i18n 文案 + 成对 container 语义色）
 		await expect(first.locator(".anime-card__status")).toHaveText("Completed");
 		await expect(first.locator(".anime-card__status")).toHaveCSS(
-			"color",
-			/rgb\(|var\(--tertiary\)/,
+			"background-color",
+			/rgb\(/,
 		);
-		// 评分 scrim pill（封面右上，star + 数字）
+		// 评分 scrim badge（封面右上，star + 数字）
 		await expect(first.locator(".anime-card__rating")).toContainText("9.8");
 		// 迁移数据带真实封面与外链：封面 img + 可点 <a> + 悬停播放层
 		await expect(first.locator(".anime-card__cover-img")).toHaveCount(1);
@@ -56,7 +55,28 @@ test.describe("番剧页", () => {
 		await expect(watching.locator(".anime-card__title")).toHaveText(
 			/The Secret of the Magic Girl|Yowamushi Pedal/,
 		);
-		await expect(watching.locator(".m3-progress--linear")).toHaveCount(1);
+		const wave = watching.locator(".m3-progress--linear.m3-progress--wavy");
+		await expect(wave.locator("path")).toHaveAttribute(
+			"stroke-linecap",
+			"round",
+		);
+		await expect(wave.locator(".m3-progress__stop")).toBeVisible();
+		const gap = await wave.evaluate((el) => {
+			const path = el.querySelector("path");
+			const track = el.querySelector("line");
+			if (!path || !track) throw new Error("Missing wave or track");
+			const length = Number.parseFloat(
+				path.getAttribute("stroke-dasharray") ?? "",
+			);
+			const start = -Number(path.getAttribute("stroke-dashoffset"));
+			return (
+				track.x1.baseVal.value -
+				start -
+				length -
+				Number(path.getAttribute("stroke-width"))
+			);
+		});
+		expect(gap).toBeCloseTo(4);
 		await expect(watching.locator(".anime-card__progress-text")).toHaveText(
 			"8/12",
 		);
@@ -74,7 +94,10 @@ test.describe("番剧页", () => {
 	}) => {
 		await expect(page.locator(".page-header")).toHaveCount(1);
 		await expect(page.locator(".page-header__title")).toHaveText("Anime");
-		await expect(page.locator(".page-header__icon svg")).toHaveCount(1);
+		const section = page.locator(".m3-card.anime-section");
+		await expect(section.locator(".page-header__icon svg")).toBeVisible();
+		await expect(section.locator(".anime-section__tools")).toBeVisible();
+		await expect(section.locator(".anime-list")).toBeVisible();
 		// 官方 Chips 原子（filter 形态 + 状态前置图标），只列数据中出现的状态
 		const chips = page.locator(".anime-section__chips .m3-chip--filter");
 		await expect(chips).toHaveCount(3);
@@ -119,13 +142,8 @@ test.describe("番剧页", () => {
 		);
 	});
 
-	test("状态筛选切换播放 LoadingIndicator 过渡后揭幕", async ({ page }) => {
+	test("本地状态筛选立即揭幕，不伪造网络等待", async ({ page }) => {
 		await page.getByRole("button", { name: "Planned", exact: true }).click();
-		// 三段过渡的指示器阶段（contained LoadingIndicator 出现在内容区）
-		await expect(
-			page.locator(".anime-section__loading .m3-loading--contained"),
-		).toBeVisible();
-		// 过渡收敛后只剩 planned 一张卡
 		await expect(page.locator(".anime-card")).toHaveCount(1);
 		await expect(page.locator(".anime-card__title")).toHaveText(
 			"Is the Order a Rabbit?",
@@ -142,6 +160,15 @@ test.describe("番剧页", () => {
 				(el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
 			);
 		expect(columns).toBeGreaterThanOrEqual(2);
+	});
+
+	test("窄屏下工具栏和海报网格不超出页面卡片", async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 800 });
+		const section = page.locator(".m3-card.anime-section");
+		await expect(section).toBeVisible();
+		expect(
+			await section.evaluate((el) => el.scrollWidth - el.clientWidth),
+		).toBeLessThanOrEqual(1);
 	});
 
 	test("实时搜索过滤与清除（URL ?q= 同步）", async ({ page }) => {

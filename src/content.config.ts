@@ -12,6 +12,9 @@ const postsCollection = defineCollection({
 		updatedAt: z.date().optional(),
 		pinned: z.boolean().optional().default(false),
 		draft: z.boolean().optional().default(false),
+		/** 未列出：不进任何列表/聚合入口（首页、归档、系列、标签、RSS、搜索、sitemap），
+		 *  页面照常生成，直链仍可访问。与 draft 的区别见 docs/hidden-posts.md。 */
+		hidden: z.boolean().optional().default(false),
 		comment: z.boolean().optional().default(true),
 		description: z.string().optional().default(""),
 		image: z.string().optional().default(""),
@@ -27,6 +30,30 @@ const postsCollection = defineCollection({
 		seriesOrder: z.number().int().optional(),
 		lang: z.string().optional().default(""),
 
+		/* 单篇版权覆写（省略字段回退到全站 licenseConfig；字符串简写许可证名称） */
+		license: z
+			.union([
+				z.string(),
+				z.object({
+					enable: z.boolean().optional(),
+					name: z.string().optional(),
+					url: z.string().optional(),
+					/** 作者：字符串或 { name, url } */
+					author: z
+						.union([
+							z.string(),
+							z.object({
+								name: z.string().optional(),
+								url: z.string().optional(),
+							}),
+						])
+						.optional(),
+					/** 转载来源链接；留空表示原创 */
+					source: z.string().optional(),
+				}),
+			])
+			.optional(),
+
 		/* Post Encryption */
 		encrypted: z.boolean().optional().default(false),
 		password: z
@@ -39,14 +66,6 @@ const postsCollection = defineCollection({
 		/* Post alias & custom permalink */
 		alias: z.string().optional(),
 		permalink: z.string().optional(),
-
-		/* For internal use */
-		prevUrl: z.string().optional(),
-		nextUrl: z.string().optional(),
-		prevTitle: z.string().default(""),
-		prevSlug: z.string().default(""),
-		nextTitle: z.string().default(""),
-		nextSlug: z.string().default(""),
 	}),
 });
 
@@ -86,6 +105,13 @@ const momentsCollection = defineCollection({
 			)
 			.optional()
 			.default([]),
+		/* Moment encryption */
+		encrypted: z.boolean().optional().default(false),
+		password: z
+			.union([z.string(), z.number()])
+			.transform((value) => String(value))
+			.optional(),
+		passwordHint: z.string().optional().default(""),
 		draft: z.boolean().optional().default(false),
 	}),
 });

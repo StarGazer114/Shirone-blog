@@ -41,7 +41,7 @@
 
 ## CI 对照
 
-GitHub Actions 的 [`ci.yml`](.github/workflows/ci.yml) 运行 Biome、`astro check`、清单校验与单元测试，并在 Node.js 22/24 上分别执行 `pnpm build`。本地发布前应至少复现同一组命令；`ci.yml` 不负责部署到具体托管平台。
+GitHub Actions 的 [`ci.yml`](.github/workflows/ci.yml) 运行 Biome、`astro check`、`svelte-check`、清单校验、单元测试，并在 Node.js 26.13.0 上执行 `pnpm build`；Windows 路径回归测试在 `windows-latest` 上单独运行。本地发布前应至少复现同一组命令；`ci.yml` 不负责部署到具体托管平台。
 
 使用独立内容仓库时，另有两个流程：[`deploy.yml.example`](.github/workflows/deploy.yml.example) 是双仓构建与部署的示例（复制为 `deploy.yml` 后补全部署步骤），[`content-validate.yml`](.github/workflows/content-validate.yml) 是供内容仓调用的可复用校验流程。
 
@@ -62,6 +62,7 @@ GitHub Actions 的 [`ci.yml`](.github/workflows/ci.yml) 运行 Biome、`astro ch
 - [`docs/m3e-standard.md`](docs/m3e-standard.md)：M3E 令牌与组件标准
 - [`docs/markdown-extensions.md`](docs/markdown-extensions.md)：Markdown 插件、样式所有权、缓存刷新与验证
 - [`docs/markdown-syntax-manifest.md`](docs/markdown-syntax-manifest.md)：自定义 Markdown 作者语法清单、状态与维护流程
+- [`docs/hidden-posts.md`](docs/hidden-posts.md)：未列出文章（`hidden`）的语义、覆盖的入口与验证方式
 - [`docs/asset-pipeline.md`](docs/asset-pipeline.md)：本地图片、离线图标与生成资产流水线
 - [`rules/project-rules.md`](rules/project-rules.md)：质量门禁与提交流程
 - [`rules/pitfalls.md`](rules/pitfalls.md)：Astro/Svelte、缓存与测试注意事项

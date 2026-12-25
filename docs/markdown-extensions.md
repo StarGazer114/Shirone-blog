@@ -152,6 +152,8 @@ SSR 输出不会预先隐藏任何面板，并重复输出每个面板标题，�
 
 ## 4. 缓存与刷新
 
+普通 Markdown 图片独占一行时，即使紧邻正文或连续出现，也可以通过 title 为每张图片生成图注；与文字在同一行混排的图片不生成块级图注。宽度令牌为 `w-N%`（1–100）。
+
 修改 remark/rehype 插件后，Astro dev 可能继续提供旧的 Markdown 编译结果。典型信号是：新 CSS 已出现，但插件新增的 class 或 DOM 结构不存在。
 
 Windows 下的最小刷新流程：
@@ -207,6 +209,7 @@ Admonitions、Collapse Panels、Option Groups、Marker、File Tree、Code Tree�
 - `tests/site/code-tree.spec.ts`
 - `tests/site/steps.spec.ts`
 - `tests/site/content-annotations.spec.ts`
+- `tests/site/container-lists.spec.ts`（各容器内 Markdown 列表的圆点与编号）
 
 ## 7. 提交前检查
 

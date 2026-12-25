@@ -50,6 +50,24 @@ test.describe("动态页", () => {
 		);
 	});
 
+	test("窄屏下作者、时间与置顶徽标完整显示", async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 800 });
+		const header = page.locator(".moment-card__header").first();
+		await expect(header.locator(".moment-card__badge--pinned")).toBeVisible();
+		const fits = await header.evaluate((el) => {
+			const name = el.querySelector(".moment-card__name");
+			const time = el.querySelector("time");
+			if (!name || !time) return false;
+			return (
+				name.scrollWidth <= name.clientWidth &&
+				time.getBoundingClientRect().top >=
+					name.getBoundingClientRect().bottom &&
+				el.scrollWidth <= el.clientWidth
+			);
+		});
+		expect(fits).toBe(true);
+	});
+
 	test("自适应图片网格（单图 / 2×2 / 三图拼图 / 三列 +N 折叠）", async ({
 		page,
 	}) => {
@@ -117,7 +135,45 @@ test.describe("动态页", () => {
 		const focused = await page.evaluate(() =>
 			document.activeElement?.getAttribute("aria-label"),
 		);
-		expect(focused).toBe("Open image 1");
+		expect(focused).toBe("Open image 1: Lovely girl wallpaper one");
+	});
+
+	test("缩略图条首尾 active 高亮框不被滚动容器裁切", async ({ page }) => {
+		const card = page.locator(".moment-card").filter({
+			hasText: "Went through my whole wallpaper library",
+		});
+		await card.locator(".moment-card__tile").first().click();
+		const thumbs = card.locator(".moment-viewer__thumbs");
+		const active = card.locator(".moment-viewer__thumb--active");
+		await expect(active).toHaveCount(1);
+
+		const ringClearance = () =>
+			thumbs.evaluate((el) => {
+				const current = el.querySelector<HTMLElement>(
+					".moment-viewer__thumb--active",
+				);
+				if (!current) return null;
+				const box = el.getBoundingClientRect();
+				const ring = current.getBoundingClientRect();
+				return {
+					top: ring.top - box.top,
+					left: ring.left - box.left,
+					right: box.right - ring.right,
+					shadow: getComputedStyle(current).boxShadow,
+				};
+			});
+
+		for (const index of [0, 6]) {
+			await thumbs.locator(".moment-viewer__thumb").nth(index).click();
+			await expect
+				.poll(async () => {
+					const m = await ringClearance();
+					return m !== null && Math.min(m.top, m.left, m.right) >= 2;
+				})
+				.toBe(true);
+			const m = await ringClearance();
+			expect(m?.shadow).not.toBe("none");
+		}
 	});
 
 	test("多图切换期间保持主舞台和卡片布局稳定", async ({ page }) => {
@@ -204,15 +260,21 @@ test.describe("动态页", () => {
 		expectStableLayout(after);
 	});
 
-	test("两段式看图：查看器「查看原图」进 Fancybox 灯箱", async ({ page }) => {
-		await page.locator(".moment-card__tile").first().click();
+	test("两段式看图：灯箱从选中的第二张原图打开", async ({ page }) => {
+		await page.locator(".moment-card__tile").nth(1).click();
 		const viewer = page.locator(".moment-viewer");
-		await expect(viewer).toBeVisible();
-		await page.keyboard.press("ArrowRight");
+		await expect(viewer.locator(".moment-viewer__counter")).toHaveText("2 / 3");
+		const src = await viewer
+			.locator(".moment-viewer__stage-btn img")
+			.evaluate((img: HTMLImageElement) => img.src);
 		// 大图舞台按钮（View original: alt）打开灯箱
 		await viewer.locator(".moment-viewer__stage-btn").click();
 		const lightbox = page.locator(".fancybox__container");
 		await expect(lightbox).toBeVisible();
+		await expect(lightbox.locator(".f-counter")).toHaveText("2/3");
+		await expect(
+			lightbox.locator(".fancybox__slide.is-selected img:not(.is-clone)"),
+		).toHaveJSProperty("src", src);
 		await page.keyboard.press("Escape");
 		await expect(lightbox).toHaveCount(0);
 	});
@@ -278,16 +340,72 @@ test.describe("动态页", () => {
 	});
 
 	test("筛选过渡：指示器展示 → 淡出 → 列表 stagger 揭幕", async ({ page }) => {
+		await page.evaluate(() => {
+			type PhaseSnapshot = {
+				phase: "loading" | "out" | "idle";
+				hasIndicator: boolean;
+			};
+			type DebugWindow = Window & {
+				__momentPhaseObserver?: MutationObserver;
+				__momentPhaseSnapshots?: PhaseSnapshot[];
+			};
+			const section = document.querySelector(".moment-section");
+			if (!section) throw new Error("Moment section is missing");
+			const debugWindow = window as DebugWindow;
+			const snapshots: PhaseSnapshot[] = [];
+			debugWindow.__momentPhaseSnapshots = snapshots;
+			const observer = new MutationObserver(() => {
+				const loading = section.querySelector<HTMLElement>(
+					".moment-section__loading",
+				);
+				snapshots.push({
+					phase: !loading
+						? "idle"
+						: loading.classList.contains("moment-section__loading--out")
+							? "out"
+							: "loading",
+					hasIndicator: Boolean(loading?.querySelector(".m3-loading")),
+				});
+			});
+			observer.observe(section, {
+				attributes: true,
+				attributeFilter: ["class"],
+				childList: true,
+				subtree: true,
+			});
+			debugWindow.__momentPhaseObserver = observer;
+		});
+
 		await page.getByRole("button", { name: "wallpaper", exact: true }).click();
-		// loading 段：contained LoadingIndicator 占据列表位
 		const loading = page.locator(".moment-section__loading");
-		await expect(loading).toBeVisible();
-		await expect(loading.locator(".m3-loading")).toHaveCount(1);
-		// out 段：淡出修饰生效（reduced-motion 下压缩为终态仍可见类切换）
-		await expect(loading).toHaveClass(/moment-section__loading--out/);
-		// idle 段：指示器让位，新列表揭幕
 		await expect(loading).toHaveCount(0);
 		await expect(page.locator(".moment-card")).toHaveCount(3);
+
+		const snapshots = await page.evaluate(() => {
+			type PhaseSnapshot = {
+				phase: "loading" | "out" | "idle";
+				hasIndicator: boolean;
+			};
+			type DebugWindow = Window & {
+				__momentPhaseObserver?: MutationObserver;
+				__momentPhaseSnapshots?: PhaseSnapshot[];
+			};
+			const debugWindow = window as DebugWindow;
+			debugWindow.__momentPhaseObserver?.disconnect();
+			return debugWindow.__momentPhaseSnapshots ?? [];
+		});
+		const loadingIndex = snapshots.findIndex(
+			(snapshot) => snapshot.phase === "loading" && snapshot.hasIndicator,
+		);
+		const outIndex = snapshots.findIndex(
+			(snapshot, index) => index > loadingIndex && snapshot.phase === "out",
+		);
+		const idleIndex = snapshots.findIndex(
+			(snapshot, index) => index > outIndex && snapshot.phase === "idle",
+		);
+		expect(loadingIndex).toBeGreaterThanOrEqual(0);
+		expect(outIndex).toBeGreaterThan(loadingIndex);
+		expect(idleIndex).toBeGreaterThan(outIndex);
 	});
 
 	test("搜索过滤 + 空态", async ({ page }) => {

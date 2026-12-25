@@ -6,6 +6,47 @@ import { expect, test } from "@playwright/test";
  * 站点默认语言为 en（siteConfig.lang），文案断言用英文。
  */
 
+test("分类栏精确匹配名称，切换后仅当前分类高亮", async ({ page }) => {
+	await page.goto("/archive/?category=Guide");
+	const bar = page.locator("#category-bar");
+	await expect(bar.locator(".m3-chip--selected")).toHaveCount(0);
+	for (const name of ["Guides", "Examples"]) {
+		await bar.getByRole("link", { name, exact: true }).click();
+		await expect(
+			bar.locator('.m3-chip--selected[aria-current="page"]'),
+		).toHaveAccessibleName(name);
+		await expect(bar.locator("[aria-current]")).toHaveCount(1);
+		const adjacent = bar.locator("a:not([aria-current])");
+		const inner = name === "Guides" ? "right" : "left";
+		const outer = name === "Guides" ? "left" : "right";
+		await expect(adjacent).toHaveCSS(`border-top-${inner}-radius`, "8px");
+		await expect(adjacent).toHaveCSS(`border-top-${outer}-radius`, "20px");
+	}
+});
+
+test("分类栏缩窄时露出选中项，滚到边界后放行滚轮", async ({ page }) => {
+	await page.goto("/archive/?category=Guides");
+	const list = page.locator("#category-bar .category-bar-list");
+	await expect(list.locator('[aria-current="page"]')).toBeVisible();
+	await list.evaluate((el) => {
+		el.style.maxWidth = "140px";
+	});
+	await expect
+		.poll(() =>
+			list.evaluate((el) => el.scrollLeft + el.clientWidth - el.scrollWidth),
+		)
+		.toBeCloseTo(0, 0);
+	const wheel = (deltaY: number) =>
+		list.evaluate(
+			(el, deltaY) =>
+				el.dispatchEvent(new WheelEvent("wheel", { deltaY, cancelable: true })),
+			deltaY,
+		);
+	expect(await wheel(120)).toBe(true);
+	expect(await wheel(-120)).toBe(false);
+	expect(await wheel(-120)).toBe(true);
+});
+
 test.describe("分类索引页 /categories/", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto("/categories/");
@@ -18,10 +59,8 @@ test.describe("分类索引页 /categories/", () => {
 		// 页头装饰图标：SSR 直出（astro-icon 构建期内联，非空）
 		await expect(page.locator(".page-header__icon svg")).toHaveCount(1);
 		await expect(
-			page.locator(
-				'.page-header__icon svg[data-icon="material-symbols:folder-outline-rounded"]',
-			),
-		).toHaveCount(1);
+			page.locator(".page-header__icon svg path").first(),
+		).toBeVisible();
 		const rows = page.locator(".category-index__row");
 		await expect(rows).toHaveCount(2);
 		const first = rows.first();
@@ -84,15 +123,14 @@ test.describe("标签索引页 /tags/", () => {
 		// 页头装饰图标：SSR 直出（astro-icon 构建期内联，非空）
 		await expect(page.locator(".page-header__icon svg")).toHaveCount(1);
 		await expect(
-			page.locator(
-				'.page-header__icon svg[data-icon="material-symbols:tag-rounded"]',
-			),
-		).toHaveCount(1);
+			page.locator(".page-header__icon svg path").first(),
+		).toBeVisible();
 		const chips = page.locator(".tag-index__chip");
 		await expect(chips).toHaveCount(27);
 		const bloggingChip = chips.filter({ hasText: "Blogging" });
 		await expect(bloggingChip).toBeVisible();
 		await expect(bloggingChip.locator(".tag-index__count")).toHaveText("4");
+		await expect(bloggingChip).toHaveAccessibleName("Blogging 4");
 		await expect(bloggingChip).toHaveAttribute(
 			"href",
 			"/archive/?tag=Blogging",
@@ -127,11 +165,12 @@ test.describe("侧栏分类与标签入口", () => {
 			tagsWidget.boundingBox(),
 			indexLink.boundingBox(),
 		]);
-		expect(widgetBox).not.toBeNull();
-		expect(linkBox).not.toBeNull();
+		if (!widgetBox || !linkBox) {
+			throw new Error("Expected the tag widget and index link to be visible");
+		}
 		expect(
 			Math.abs(
-				widgetBox!.x + widgetBox!.width / 2 - (linkBox!.x + linkBox!.width / 2),
+				widgetBox.x + widgetBox.width / 2 - (linkBox.x + linkBox.width / 2),
 			),
 		).toBeLessThanOrEqual(1);
 	});

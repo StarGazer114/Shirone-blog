@@ -30,7 +30,6 @@ export {
 	resolveCommentOptions,
 } from "./commentConfig";
 export { compassConfig } from "./compassConfig";
-export { memosConfig, resolveMemosOptions } from "./memosConfig";
 export { contextMenuConfig } from "./contextMenuConfig";
 export { devicesConfig } from "./devicesConfig";
 export { expressiveCodeConfig } from "./expressiveCodeConfig";
@@ -50,6 +49,7 @@ export {
 } from "./imageBloomConfig";
 export { licenseConfig } from "./licenseConfig";
 export { llmsConfig } from "./llmsConfig";
+export { memosConfig, resolveMemosOptions } from "./memosConfig";
 export { momentsConfig } from "./momentsConfig";
 export {
 	clampMusicVolume,
